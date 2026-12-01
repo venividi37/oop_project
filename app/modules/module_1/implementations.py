@@ -1,4 +1,5 @@
 from app.modules.module_1.base import GameBase
+from app.modules.module_1.repository import GameRepository
 
 # Tek oyunculu modun özelliklerini belirleyen alt sınıf.
 class SinglePlayerGame(GameBase):
@@ -103,3 +104,88 @@ class VirtualRealityGame(GameBase):
     # VR Mod hakkında bilgi verir.
     def oyun_bilgisi(self):
         return f"[VR] #{self.game_id} : Oyun adı : {self.title} - Oyun Türü : {self.genre} - Minimum Üyelik Gereksinimi : {self.min_tier} - Oynama Sayısı : {self.play_count} - Durum : {self.status} - Gerekli VR Gözlüğü : {self.required_vr_headset}"
+
+# Oyunlar üzerinde işlem yapılmasını sağlayan sınıf.
+class CatalogService:
+    # Gerekli depo bilgilerini alır.
+    def __init__(self,repository):
+        if not isinstance(repository,GameRepository):
+            raise TypeError("Geçersiz bir depo türü verdiniz.")
+        self._repository = repository
+
+    # Depoya oyun eklemeyi sağlar.
+    def oyun_ekle(self,oyun):
+        self._repository.ekle(oyun)
+        return oyun
+
+    # Depodaki oyunları türe göre listeleyip döndürür.
+    def ture_gore_listele(self,genre):
+        return self._repository.ture_gore_listele(genre)
+
+    # Depodaki oyunun bilgilerini günceller.
+    def oyun_guncelle(self,game_id,title=None,genre=None,min_tier=None):
+        oyun = self._repository.id_ile_bul(game_id)
+        if oyun.status == "removed":
+            raise ValueError("Kaldırılmış oyun hakkında işlem yapılamaz.")
+        if title is not None:
+            oyun.title = title
+        if genre is not None:
+            oyun.genre = genre
+        if min_tier is not None:
+            oyun.min_tier = min_tier
+        return oyun
+
+    # Oyunun durumunu 'published' yapar.
+    def oyunu_yayinla(self,game_id):
+        return self.durum_degistir(game_id,durum="published")
+
+    # Oyunun durumunu 'maintenance' yapar.
+    def oyunu_bakima_al(self,game_id):
+        return self.durum_degistir(game_id,durum="maintenance")
+
+    # Oyunun durumunu 'removed' yapar.
+    def oyunu_kaldir(self,game_id):
+        return self.durum_degistir(game_id,durum="removed")
+
+    # Durum değiştirmeyi sağlayan yardımcı method.
+    def durum_degistir(self,game_id,durum):
+        oyun = self._repository.id_ile_bul(game_id)
+        if oyun.status == "removed":
+            raise ValueError("Kaldırılmış oyun hakkında işlem yapılamaz.")
+        oyun.status = durum
+        return oyun
+
+    # Verilen kelime geçerliyse depodaki oyun isimleriyle karşılaştırıp eşleşenleri liste halinde döndürür.
+    def basliga_gore_ara(self,kelime):
+        if not GameBase.metin_gecerli_mi(kelime):
+            raise ValueError("Geçersiz bir kelime girdiniz.")
+        bulunanlar = []
+        aranan = kelime.strip().lower()
+        for oyun in self._repository.tumunu_getir():
+            if aranan in oyun.title.lower():
+                bulunanlar.append(oyun)
+        return bulunanlar
+
+    # 'published' durumundaki oyunların oynanma sayısını +1 arttırır
+    def oyun_oynat(self,game_id):
+        oyun = self._repository.id_ile_bul(game_id)
+        if oyun.status == "published":
+            oyun.play_count += 1
+            return oyun
+        else:
+            raise ValueError("Yalnızca yayındaki oyunlar oynanabilir.")
+
+    # En cok oynanan oyunları sıralar ve bilgileriyle beraber döndürür.
+    def en_cok_oynananlar_raporu(self, limit=5):
+        if not GameBase.sayi_gecerli_mi(limit):
+            raise ValueError("0'dan büyük bir tam sayı girmeniz gerek.")
+        kalan_oyunlar = self._repository.tumunu_getir()
+        rapor = []
+        while len(kalan_oyunlar) > 0 and len(rapor) < limit:
+            en_buyuk = kalan_oyunlar[0]
+            for oyun in kalan_oyunlar:
+                if oyun.play_count > en_buyuk.play_count:
+                    en_buyuk = oyun
+            rapor.append(en_buyuk.oyun_bilgisi())
+            kalan_oyunlar.remove(en_buyuk)
+        return rapor
