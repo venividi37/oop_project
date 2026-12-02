@@ -8,4 +8,8 @@ Seçtiğim Modül Oyun Katalog Modülüdür (Modul 1).
 Ekstra bir paket yok. Kullanılan paketler python'da built-in gelmektedir. Python3 yeterlidir.
 
 ## Nasıl çalıştırılır?
-Şuan geliştirilme aşamasında. Demo ve testler yazıldıkça çalıştırma komutları da eklenecektir.
+Demoyu çalıştırmak için :
+```
+python -m app.modules.module_1.demo
+```
+Testler tamamlandıktan sonra test komutu da eklenecektir.
