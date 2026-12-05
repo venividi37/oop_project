@@ -1,4 +1,4 @@
-import unittest
+import unittest, os
 from app.modules.module_1.base import GameBase
 from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame, CatalogService
 from app.modules.module_1.repository import GameRepository
@@ -232,6 +232,42 @@ class TestModule1(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.servis.en_cok_oynananlar_raporu(limit=0)
 
+    # Dosya sistemini ve sınıf methodlarını deneyen test.
+    def test_json_ve_classmethod(self):
+        oyun1 = SinglePlayerGame(1," Prototype ","Adventure",1,7)
+        oyun2 = MultiplayerGame(2,"Escape the Backrooms","Horror",1,4)
+        oyun3 = VirtualRealityGame(3,"Half-Life: Alyx","FPS",1,"Metaquest 3")
+        dosya = "gecici_test.json"
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.servis.oyun_ekle(oyun3)
+        self.assertEqual(len(GameBase.desteklenen_durumlar()),4)
+        self.assertIn("draft", GameBase.desteklenen_durumlar())
+        self.assertIn("published", GameBase.desteklenen_durumlar())
+        self.assertIn("maintenance", GameBase.desteklenen_durumlar())
+        self.assertIn("removed", GameBase.desteklenen_durumlar())
+        with self.assertRaises(TypeError):
+            SinglePlayerGame.sozlukten_olustur("yanlış sözlük")
+        with self.assertRaises(TypeError):
+            MultiplayerGame.sozlukten_olustur("yanlış sözlük")
+        with self.assertRaises(TypeError):
+            VirtualRealityGame.sozlukten_olustur("yanlış sözlük")
+        try:
+            self.repo.json_kaydet(dosya)
+            yeni_repo = GameRepository()
+            yeni_repo.json_yukle(dosya)
+        finally:
+            if os.path.exists(dosya): os.remove(dosya)
+        self.assertEqual(len(yeni_repo.tumunu_getir()), 3)
+        y1 = yeni_repo.id_ile_bul(1)
+        y2 = yeni_repo.id_ile_bul(2)
+        y3 = yeni_repo.id_ile_bul(3)
+        self.assertEqual(y1.title, "Prototype")
+        self.assertEqual(y2.max_players, 4)
+        self.assertEqual(y3.required_vr_headset, "Metaquest 3")
+        self.assertIsInstance(y1, SinglePlayerGame)
+        self.assertIsInstance(y2, MultiplayerGame)
+        self.assertIsInstance(y3, VirtualRealityGame)
 
 if __name__ == "__main__":
     unittest.main()

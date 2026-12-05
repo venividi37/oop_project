@@ -37,6 +37,21 @@ class SinglePlayerGame(GameBase):
     def oyun_bilgisi(self):
         return f"[Tek Oyunculu] #{self.game_id} : Oyun adı : {self.title} - Türü : {self.genre} - Üyelik Gereksinimi : {self.min_tier} - Bölüm Sayısı : {self.chapter_count} - Oynanma Sayısı : {self.play_count} - Durum : {self.status}"
 
+    # Oyun hakkında bilgileri sözlük olarak döndürür.
+    def sozluk_yap(self):
+        veri = super().sozluk_yap()
+        veri["tur"] = "singleplayer"
+        veri["chapter_count"] = self.chapter_count
+        return veri
+
+    # Sözlüğü nesne olarak döndürür.
+    @classmethod
+    def sozlukten_olustur(cls,veri):
+        if not isinstance(veri,dict):
+            raise TypeError("Geçersiz veri tipi.")
+        return cls(veri["game_id"], veri["title"], veri["genre"], veri["min_tier"], veri["chapter_count"], veri.get("play_count",0), veri.get("status","draft"))
+        
+
 # Çok oyunculu modun özelliklerini belirleyen alt sınıf.
 class MultiplayerGame(GameBase):
     # Temel değerleri base.py'den çeker. Maks oyuncu sayısını ise kendisine verilen değere günceller.
@@ -71,6 +86,21 @@ class MultiplayerGame(GameBase):
     def oyun_bilgisi(self):
         return f"[Çok Oyunculu] #{self.game_id} : Oyun Adı : {self.title} - Oyun Türü : {self.genre} - Üyelik Gereksinimi : {self.min_tier} - Oynama Sayısı: {self.play_count} - Durum : {self.status} - Max Oyuncu Sayısı : {self.max_players}"
 
+    # Oyun hakkında bilgileri sözlük olarak döndürür.
+    def sozluk_yap(self):
+        veri = super().sozluk_yap()
+        veri["tur"] = "multiplayer"
+        veri["max_players"] = self.max_players
+        return veri
+
+    # Sözlüğü nesne olarak döndürür.
+    @classmethod
+    def sozlukten_olustur(cls,veri):
+        if not isinstance(veri,dict):
+            raise TypeError("Geçersiz veri tipi.")
+        return cls(veri["game_id"], veri["title"], veri["genre"], veri["min_tier"], veri["max_players"], veri.get("play_count",0), veri.get("status","draft"))
+        
+
 # VR Modun özelliklerini belirleyen alt sınıf.
 class VirtualRealityGame(GameBase):
     # Temel değerleri base.py'den çeker. Gerekli VR gözlük türünü ise kendisine verilen değere göre günceller.
@@ -104,6 +134,21 @@ class VirtualRealityGame(GameBase):
     # VR Mod hakkında bilgi verir.
     def oyun_bilgisi(self):
         return f"[VR] #{self.game_id} : Oyun adı : {self.title} - Oyun Türü : {self.genre} - Minimum Üyelik Gereksinimi : {self.min_tier} - Oynama Sayısı : {self.play_count} - Durum : {self.status} - Gerekli VR Gözlüğü : {self.required_vr_headset}"
+
+    # Oyun hakkında bilgileri sözlük olarak döndürür.
+    def sozluk_yap(self):
+        veri = super().sozluk_yap()
+        veri["tur"] = "vr"
+        veri["required_vr_headset"] = self.required_vr_headset
+        return veri
+
+    # Sözlüğü nesne olarak döndürür.
+    @classmethod
+    def sozlukten_olustur(cls,veri):
+        if not isinstance(veri,dict):
+            raise TypeError("Geçersiz veri tipi.")
+        return cls(veri["game_id"], veri["title"], veri["genre"], veri["min_tier"], veri["required_vr_headset"], veri.get("play_count",0), veri.get("status","draft"))
+        
 
 # Oyunlar üzerinde işlem yapılmasını sağlayan sınıf.
 class CatalogService:

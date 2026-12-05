@@ -1,4 +1,5 @@
 from app.modules.module_1.base import GameBase
+import json
 
 # Oyunlar hakkında işlem yapmamızı sağlayacak sınıf.
 class GameRepository:
@@ -51,9 +52,41 @@ class GameRepository:
             raise ValueError("Geçerli bir durum girmediniz.")
         aranan = status.strip().lower()
         liste = []
-        if aranan not in ["draft", "published", "maintenance", "removed"]:
+        if aranan not in GameBase.desteklenen_durumlar():
             raise ValueError("Geçerli bir durum girmediniz")
         for oyun in self._oyunlar.values():
             if aranan == oyun.status.strip().lower():
                 liste.append(oyun)
         return liste
+
+    # Oyunları dosyaya kaydeder.
+    def json_kaydet(self,dosya_yolu):
+        if not GameBase.metin_gecerli_mi(dosya_yolu):
+            raise ValueError("Geçersiz bir dosya yolu girdiniz.")
+        liste = []
+        for oyun in self.tumunu_getir():
+            liste.append(oyun.sozluk_yap())
+        with open(dosya_yolu,"w",encoding="utf-8") as dosya:
+            json.dump(liste, dosya, ensure_ascii=False, indent=2)
+
+    # Dosyadan oyunları okur ve yükler.
+    def json_yukle(self,dosya_yolu):
+        from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame
+        if not GameBase.metin_gecerli_mi(dosya_yolu):
+            raise ValueError("Geçersiz bir dosya yolu girdiniz.")
+        with open(dosya_yolu,"r",encoding="utf-8") as dosya:
+            veriler = json.load(dosya)
+            self._oyunlar.clear()
+            for veri in veriler:
+                tur = veri.get("tur")
+                if tur == "singleplayer":
+                    oyun = SinglePlayerGame.sozlukten_olustur(veri)
+                    self.ekle(oyun)
+                elif tur == "multiplayer":
+                    oyun = MultiplayerGame.sozlukten_olustur(veri)
+                    self.ekle(oyun)
+                elif tur == "vr":
+                    oyun = VirtualRealityGame.sozlukten_olustur(veri)
+                    self.ekle(oyun)
+                else:
+                    raise ValueError("Bilinmeyen bir tür girdiniz.")

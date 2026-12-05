@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 
 # Oyun türleri için şablon görevi gören soyut sınıf.
 class GameBase(ABC):
+    GECERLI_DURUMLAR = ("draft", "published", "maintenance", "removed")
+
     # Temel değerleri başlangıç değerleriyle atar.
     def __init__(self,game_id,title,genre,min_tier,play_count=0,status="draft"):
         self.game_id = game_id
@@ -79,8 +81,7 @@ class GameBase(ABC):
     # Oyunun durumunun desteklenen durumlardan biri olup olmadığını doğrular ve günceller.
     @status.setter
     def status(self,deger):
-        durumlar = ["draft","published","maintenance","removed"]
-        if deger not in durumlar:
+        if deger not in self.desteklenen_durumlar():
             raise ValueError("Desteklenen durumlar : draft, published, maintenance, removed")
         self._status = deger
 
@@ -107,3 +108,12 @@ class GameBase(ABC):
         if not isinstance(metin,str) or len(metin.strip()) == 0:
             return False
         return True
+
+    # Desteklenen durumları liste halinde döndürür.
+    @classmethod
+    def desteklenen_durumlar(cls):
+        return list(cls.GECERLI_DURUMLAR)
+
+    # Oyun hakkında bilgileri sözlük olarak döndürür.
+    def sozluk_yap(self):
+        return {"game_id": self.game_id, "title": self.title, "genre": self.genre, "min_tier": self.min_tier, "play_count": self.play_count, "status": self.status}
