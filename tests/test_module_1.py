@@ -79,5 +79,159 @@ class TestModule1(unittest.TestCase):
         self.assertIn("Valorant",oyun2.oyun_bilgisi())
         self.assertIn("Alyx",oyun3.oyun_bilgisi())
 
+    # Eklenen oyunu çağıran test.
+    def test_repository_ekle_ve_bul(self):
+        oyun1 = SinglePlayerGame(1,"Undertale","Indie",1,6)
+        oyun2 = MultiplayerGame(2,"Minecraft","Sandbox",1,4)
+        oyun3 = VirtualRealityGame(3,"Pavlov","FPS",1,"Metaquest 3")
+        self.repo.ekle(oyun1)
+        self.repo.ekle(oyun2)
+        self.repo.ekle(oyun3)
+        g1 = self.repo.id_ile_bul(oyun1.game_id)
+        self.assertEqual(g1.game_id,1)
+        g2 = self.repo.id_ile_bul(oyun2.game_id)
+        self.assertEqual(g2.game_id,2)
+        g3 = self.repo.id_ile_bul(oyun3.game_id)
+        self.assertEqual(g3.game_id,3)
+        g4 = self.repo.tumunu_getir()
+        self.assertEqual(len(g4),3)
+
+    # Eklenen oyunu silen test.
+    def test_repository_sil(self):
+        oyun = SinglePlayerGame(1,"Undertale","Indie",1,6)
+        self.repo.ekle(oyun)
+        self.repo.sil(oyun.game_id)
+        self.assertEqual(len(self.repo.tumunu_getir()),0)
+        with self.assertRaises(ValueError):
+            self.repo.id_ile_bul(oyun.game_id)
+
+    # Repodaki hataları deneyen test.
+    def test_repository_hatalari(self):
+        oyun1 = SinglePlayerGame(1,"Undertale","Indie",1,6) 
+        oyun2 = MultiplayerGame(1,"Minecraft","Sandbox",1,4)
+        self.repo.ekle(oyun1)
+        with self.assertRaises(TypeError):
+            self.repo.ekle("rastgele yazı")
+        with self.assertRaises(ValueError):
+            self.repo.ekle(oyun2)
+        with self.assertRaises(ValueError):
+            self.repo.sil(999)
+        with self.assertRaises(ValueError):
+            self.repo.sil(0)
+        with self.assertRaises(ValueError):
+            self.repo.sil(-1)
+        with self.assertRaises(ValueError):
+            self.repo.id_ile_bul(999)
+        with self.assertRaises(ValueError):
+            self.repo.id_ile_bul(0)
+        with self.assertRaises(ValueError):
+            self.repo.id_ile_bul(-1)
+
+    # Filtreleri deneyen test.
+    def test_repository_filtreleme(self):
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,20)
+        oyun2 = MultiplayerGame(2,"Helldivers 2","Action",1,10,status="published")
+        oyun3 = VirtualRealityGame(3,"Dungeons of Eternity","RPG",1,"Metaquest 3",status="published")
+        self.repo.ekle(oyun1)
+        self.repo.ekle(oyun2)
+        self.repo.ekle(oyun3)
+        sonuc = self.repo.ture_gore_listele("action")
+        self.assertEqual(len(sonuc),2)
+        self.assertIn(oyun1,sonuc)
+        self.assertIn(oyun2,sonuc)
+        self.assertNotIn(oyun3,sonuc)
+        self.assertEqual(self.repo.ture_gore_listele("spor"),[])
+        with self.assertRaises(ValueError):
+            self.repo.ture_gore_listele("")
+        yayindekiler = self.repo.duruma_gore_filtrele("published")
+        self.assertEqual(len(yayindekiler),2)
+        self.assertIn(oyun2,yayindekiler)
+        self.assertIn(oyun3,yayindekiler)
+        self.assertNotIn(oyun1,yayindekiler)
+        with self.assertRaises(ValueError):
+            self.repo.duruma_gore_filtrele("")
+        with self.assertRaises(ValueError):
+            self.repo.duruma_gore_filtrele("geçersiz durum")
+
+    # Eklenen oyunun durumunu değiştiren test.
+    def test_durum_gecisleri(self):
+        oyun = SinglePlayerGame(1,"Undertale","Indie",1,6)
+        self.servis.oyun_ekle(oyun)
+        self.assertEqual(oyun.status,"draft")
+        self.servis.oyunu_yayinla(oyun.game_id)
+        self.assertEqual(oyun.status,"published")
+        self.servis.oyunu_bakima_al(oyun.game_id)
+        self.assertEqual(oyun.status,"maintenance")
+        self.servis.oyunu_yayinla(oyun.game_id)
+        self.assertEqual(oyun.status,"published")
+        self.servis.oyunu_kaldir(oyun.game_id)
+        self.assertEqual(oyun.status,"removed")
+
+    # Kaldırılmış oyun hakkında işlem yapan test.
+    def test_kaldirilmis_oyun_hatalari(self):
+        oyun = SinglePlayerGame(1,"Undertale","Indie",1,6)
+        self.servis.oyun_ekle(oyun)
+        self.servis.oyunu_kaldir(oyun.game_id)
+        with self.assertRaises(ValueError):
+            self.servis.oyunu_yayinla(oyun.game_id)
+        with self.assertRaises(ValueError):
+            self.servis.oyunu_bakima_al(oyun.game_id)
+        with self.assertRaises(ValueError):
+            self.servis.oyun_guncelle(oyun.game_id,title="Undertale 2")
+        with self.assertRaises(ValueError):
+            self.servis.oyun_oynat(oyun.game_id)
+
+    # Eklenen oyunun bilgilerini güncelleyen test.
+    def test_oyun_guncelle(self):
+        oyun = SinglePlayerGame(1,"Undertale","Indie",1,6)
+        self.servis.oyun_ekle(oyun)
+        self.servis.oyun_guncelle(oyun.game_id,title="Undertale 2",min_tier=2)
+        self.assertEqual(oyun.genre,"Indie")
+        self.assertEqual(oyun.title,"Undertale 2")
+        self.assertEqual(oyun.min_tier,2)
+
+    # Girilen kelimeye göre repoda eşleşen oyunu bulan test.
+    def test_basliga_gore_ara(self):
+        oyun1 = SinglePlayerGame(1,"Cyberpunk 2077","Adventure",1,12)
+        oyun2 = SinglePlayerGame(2,"Cyber Shadow","Action",1,8)
+        oyun3 = SinglePlayerGame(3,"Undertale","Indie",1,6)
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.servis.oyun_ekle(oyun3)
+        sonuc = self.servis.basliga_gore_ara("cyber")
+        self.assertEqual(len(sonuc),2)
+        self.assertIn(oyun1,sonuc)
+        self.assertIn(oyun2,sonuc)
+        self.assertNotIn(oyun3,sonuc)
+        self.assertEqual(self.servis.basliga_gore_ara("valorant"),[])
+        with self.assertRaises(ValueError):
+            self.servis.basliga_gore_ara("")
+
+    # Eklenen oyunları oynatıp raporlayan test.
+    def test_oyun_oynat_ve_rapor(self):
+        oyun1 = SinglePlayerGame(1,"Cyberpunk 2077","Adventure",1,12)
+        oyun2 = SinglePlayerGame(2,"Cyber Shadow","Action",1,8,status="published")
+        oyun3 = SinglePlayerGame(3,"Undertale","Indie",1,6,status="published")
+        oyun4 = MultiplayerGame(4,"Helldivers 2","Action",1,10,status="published")
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.servis.oyun_ekle(oyun3)
+        self.servis.oyun_ekle(oyun4)
+        with self.assertRaises(ValueError):
+            self.servis.oyun_oynat(oyun1.game_id)
+        self.servis.oyun_oynat(oyun2.game_id)
+        self.servis.oyun_oynat(oyun2.game_id)
+        self.servis.oyun_oynat(oyun2.game_id)
+        self.servis.oyun_oynat(oyun3.game_id)
+        self.servis.oyun_oynat(oyun4.game_id)
+        self.servis.oyun_oynat(oyun4.game_id) 
+        rapor = self.servis.en_cok_oynananlar_raporu(limit=2)
+        self.assertEqual(len(rapor),2)
+        self.assertIn(oyun2.title,rapor[0])
+        self.assertIn(oyun4.title,rapor[1])
+        with self.assertRaises(ValueError):
+            self.servis.en_cok_oynananlar_raporu(limit=0)
+
+
 if __name__ == "__main__":
     unittest.main()

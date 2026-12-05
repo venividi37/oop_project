@@ -12,4 +12,8 @@ Demoyu çalıştırmak için :
 ```
 python -m app.modules.module_1.demo
 ```
-Testler tamamlandıktan sonra test komutu da eklenecektir.
+
+Testi çalıştırmak için :
+```
+python -m unittest discover -s tests -v
+```
