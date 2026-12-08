@@ -1,7 +1,8 @@
-import unittest, os
+import unittest, os, json
 from app.modules.module_1.base import GameBase
-from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame, CatalogService
+from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame, StrategyGame, CatalogService
 from app.modules.module_1.repository import GameRepository
+from app.modules.module_1.exceptions import GameNotFoundError, DuplicateGameError, InvalidGameStateError, InvalidGameDataError
 
 # Modulleri test etmemizi sağlayacak sınıf.
 class TestModule1(unittest.TestCase):
@@ -237,10 +238,12 @@ class TestModule1(unittest.TestCase):
         oyun1 = SinglePlayerGame(1," Prototype ","Adventure",1,7)
         oyun2 = MultiplayerGame(2,"Escape the Backrooms","Horror",1,4)
         oyun3 = VirtualRealityGame(3,"Half-Life: Alyx","FPS",1,"Metaquest 3")
+        oyun4 = StrategyGame(4,"Age of Empires","Strategy",1,64)
         dosya = "gecici_test.json"
         self.servis.oyun_ekle(oyun1)
         self.servis.oyun_ekle(oyun2)
         self.servis.oyun_ekle(oyun3)
+        self.servis.oyun_ekle(oyun4)
         self.assertEqual(len(GameBase.desteklenen_durumlar()),4)
         self.assertIn("draft", GameBase.desteklenen_durumlar())
         self.assertIn("published", GameBase.desteklenen_durumlar())
@@ -252,22 +255,76 @@ class TestModule1(unittest.TestCase):
             MultiplayerGame.sozlukten_olustur("yanlış sözlük")
         with self.assertRaises(TypeError):
             VirtualRealityGame.sozlukten_olustur("yanlış sözlük")
+        with self.assertRaises(TypeError):
+            StrategyGame.sozlukten_olustur("yanlış sözlük")
         try:
             self.repo.json_kaydet(dosya)
             yeni_repo = GameRepository()
             yeni_repo.json_yukle(dosya)
         finally:
             if os.path.exists(dosya): os.remove(dosya)
-        self.assertEqual(len(yeni_repo.tumunu_getir()), 3)
+        self.assertEqual(len(yeni_repo.tumunu_getir()), 4)
         y1 = yeni_repo.id_ile_bul(1)
         y2 = yeni_repo.id_ile_bul(2)
         y3 = yeni_repo.id_ile_bul(3)
+        y4 = yeni_repo.id_ile_bul(4)
         self.assertEqual(y1.title, "Prototype")
         self.assertEqual(y2.max_players, 4)
         self.assertEqual(y3.required_vr_headset, "Metaquest 3")
+        self.assertEqual(y4.map_size, 64)
         self.assertIsInstance(y1, SinglePlayerGame)
         self.assertIsInstance(y2, MultiplayerGame)
         self.assertIsInstance(y3, VirtualRealityGame)
+        self.assertIsInstance(y4, StrategyGame)
+
+    # Strateji türündeki oyunları deneyen test.
+    def test_strategy_game(self):
+        oyun1 = StrategyGame(1,"Starcraft II","Strategy",1,30)
+        oyun2 = StrategyGame(2,"Age of Empires","Strategy",1,64)
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        g1 = oyun1.sistem_gereksinimleri()
+        self.assertEqual(g1["ram_gb"],8)
+        self.assertEqual(g1["depolama_gb"],64)
+        g2 = oyun2.sistem_gereksinimleri()
+        self.assertEqual(g2["ram_gb"],16)
+        self.assertEqual(g2["depolama_gb"],132)
+        self.assertIn("Starcraft II",oyun1.oyun_bilgisi())
+        self.assertIn("Age of Empires",oyun2.oyun_bilgisi())
+        with self.assertRaises(ValueError):
+            oyun1.map_size = 0
+
+    # Özel hataları deneyen test.
+    def test_ozel_hatalar(self):
+        oyun1 = SinglePlayerGame(1," Prototype ","Adventure",1,7)
+        oyun2 = MultiplayerGame(1,"Escape the Backrooms","Horror",1,4)
+        self.servis.oyun_ekle(oyun1)
+        with self.assertRaises(GameNotFoundError):
+            self.repo.id_ile_bul(999)
+        with self.assertRaises(DuplicateGameError):
+            self.repo.ekle(oyun2)
+        with self.assertRaises(InvalidGameStateError):
+            self.servis.oyun_oynat(1)
+        self.servis.oyunu_kaldir(1)
+        with self.assertRaises(InvalidGameStateError):
+            self.servis.oyunu_yayinla(1)
+
+    def test_bozuk_json_hatalari(self):
+        with self.assertRaises(FileNotFoundError):
+            self.repo.json_yukle("olmayan.json")
+        dosya_adi = "bozuk_test.json"
+        try:
+            with open(dosya_adi,"w",encoding="utf-8") as dosya:
+                json.dump({"a":1}, dosya)
+            with self.assertRaises(InvalidGameDataError):
+                self.repo.json_yukle(dosya_adi)
+            with open (dosya_adi,"w",encoding="utf-8") as dosya:
+                json.dump([{"tur":"yok"}], dosya)
+            with self.assertRaises(InvalidGameDataError):
+                self.repo.json_yukle(dosya_adi)
+        finally:
+            if os.path.exists(dosya_adi):
+                os.remove(dosya_adi)
 
 if __name__ == "__main__":
     unittest.main()

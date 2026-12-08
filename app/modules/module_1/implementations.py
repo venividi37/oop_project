@@ -1,5 +1,6 @@
 from app.modules.module_1.base import GameBase
 from app.modules.module_1.repository import GameRepository
+from app.modules.module_1.exceptions import InvalidGameStateError
 
 # Tek oyunculu modun özelliklerini belirleyen alt sınıf.
 class SinglePlayerGame(GameBase):
@@ -149,7 +150,57 @@ class VirtualRealityGame(GameBase):
             raise TypeError("Geçersiz veri tipi.")
         return cls(veri["game_id"], veri["title"], veri["genre"], veri["min_tier"], veri["required_vr_headset"], veri.get("play_count",0), veri.get("status","draft"))
         
+# Strateji modunun özelliklerini belirleyen alt sınıf.
+class StrategyGame(GameBase):
+    # Temel değerleri base.py'den çeker. Harita boyutunu ise kendisine verilen değere göre günceller.
+    def __init__(self,game_id, title, genre, min_tier, map_size, play_count=0, status="draft"):
+        super().__init__(game_id,title,genre,min_tier,play_count,status)   
+        self.map_size = map_size
 
+    # Harita boyutunu döndürür.
+    @property
+    def map_size(self):
+        return self._map_size
+
+    # Harita boyutunun geçerli olduğunu doğrular ve günceller.
+    @map_size.setter
+    def map_size(self,deger):
+        if not self.sayi_gecerli_mi(deger):
+            raise ValueError("Harita boyutu 0'dan büyük olmalı.")
+        self._map_size = deger
+
+    # Strateji modu için gerekli sistem gereksinimlerini döndürür.
+    def sistem_gereksinimleri(self):
+        sozluk = {}
+        harita_boyutu = self.map_size
+        depolama = 4 + self.map_size * 2
+        if self.map_size > 63:
+            ram = 16
+        else:
+            ram = 8
+        sozluk["harita_boyutu"] = harita_boyutu
+        sozluk["depolama_gb"] = depolama
+        sozluk["ram_gb"] = ram
+        return sozluk
+
+    # Strateji modu hakkında bilgi verir.
+    def oyun_bilgisi(self):
+        return f"[STRATEGY] #{self.game_id} : Oyun adı : {self.title} - Oyun Türü : {self.genre} - Minimum Üyelik Gereksinimi : {self.min_tier} - Oynama Sayısı : {self.play_count} - Durum : {self.status} - Harita boyutu : {self.map_size}"
+
+    # Oyun hakkında bilgileri sözlük olarak döndürür.
+    def sozluk_yap(self):
+        veri = super().sozluk_yap()
+        veri["tur"] = "strategy"
+        veri["map_size"] = self.map_size
+        return veri
+
+    # Sözlüğü nesne olarak döndürür.
+    @classmethod
+    def sozlukten_olustur(cls,veri):
+        if not isinstance(veri,dict):
+            raise TypeError("Geçersiz veri tipi.")
+        return cls(veri["game_id"], veri["title"], veri["genre"], veri["min_tier"], veri["map_size"], veri.get("play_count",0), veri.get("status","draft"))
+        
 # Oyunlar üzerinde işlem yapılmasını sağlayan sınıf.
 class CatalogService:
     # Gerekli depo bilgilerini alır.
@@ -171,7 +222,7 @@ class CatalogService:
     def oyun_guncelle(self,game_id,title=None,genre=None,min_tier=None):
         oyun = self._repository.id_ile_bul(game_id)
         if oyun.status == "removed":
-            raise ValueError("Kaldırılmış oyun hakkında işlem yapılamaz.")
+            raise InvalidGameStateError("Kaldırılmış oyun hakkında işlem yapılamaz.")
         if title is not None:
             oyun.title = title
         if genre is not None:
@@ -196,7 +247,7 @@ class CatalogService:
     def durum_degistir(self,game_id,durum):
         oyun = self._repository.id_ile_bul(game_id)
         if oyun.status == "removed":
-            raise ValueError("Kaldırılmış oyun hakkında işlem yapılamaz.")
+            raise InvalidGameStateError("Kaldırılmış oyun hakkında işlem yapılamaz.")
         oyun.status = durum
         return oyun
 
@@ -218,7 +269,7 @@ class CatalogService:
             oyun.play_count += 1
             return oyun
         else:
-            raise ValueError("Yalnızca yayındaki oyunlar oynanabilir.")
+            raise InvalidGameStateError("Yalnızca yayındaki oyunlar oynanabilir.")
 
     # En cok oynanan oyunları sıralar ve bilgileriyle beraber döndürür.
     def en_cok_oynananlar_raporu(self, limit=5):

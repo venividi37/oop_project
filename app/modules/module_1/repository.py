@@ -1,4 +1,5 @@
 from app.modules.module_1.base import GameBase
+from app.modules.module_1.exceptions import DuplicateGameError, GameNotFoundError, InvalidGameDataError
 import json
 
 # Oyunlar hakkında işlem yapmamızı sağlayacak sınıf.
@@ -12,7 +13,7 @@ class GameRepository:
         if not isinstance(oyun,GameBase):
             raise TypeError("Yalnızca GameBase türünde nesne eklenebilir.")
         if oyun.game_id in self._oyunlar:
-            raise ValueError("Bu oyun zaten ekli.")
+            raise DuplicateGameError("Bu oyun zaten ekli.")
         self._oyunlar[oyun.game_id] = oyun
 
     # ID'ye göre sözlükten oyunu siler.
@@ -25,7 +26,7 @@ class GameRepository:
         if not GameBase.sayi_gecerli_mi(game_id):
             raise ValueError("Geçersiz numara girdiniz.")
         if game_id not in self._oyunlar:
-            raise ValueError("Girdiğiniz numara listede yok.")
+            raise GameNotFoundError("Girdiğiniz numara listede yok.")
         return self._oyunlar[game_id]
 
     # Sözlükteki tüm oyunları getirir.
@@ -71,22 +72,24 @@ class GameRepository:
 
     # Dosyadan oyunları okur ve yükler.
     def json_yukle(self,dosya_yolu):
-        from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame
+        from app.modules.module_1.implementations import SinglePlayerGame, MultiplayerGame, VirtualRealityGame, StrategyGame
         if not GameBase.metin_gecerli_mi(dosya_yolu):
             raise ValueError("Geçersiz bir dosya yolu girdiniz.")
         with open(dosya_yolu,"r",encoding="utf-8") as dosya:
             veriler = json.load(dosya)
+            if not isinstance(veriler,list):
+                raise InvalidGameDataError("JSON verisi liste olmalı.")
             self._oyunlar.clear()
             for veri in veriler:
                 tur = veri.get("tur")
                 if tur == "singleplayer":
                     oyun = SinglePlayerGame.sozlukten_olustur(veri)
-                    self.ekle(oyun)
                 elif tur == "multiplayer":
                     oyun = MultiplayerGame.sozlukten_olustur(veri)
-                    self.ekle(oyun)
                 elif tur == "vr":
                     oyun = VirtualRealityGame.sozlukten_olustur(veri)
-                    self.ekle(oyun)
+                elif tur == "strategy":
+                    oyun = StrategyGame.sozlukten_olustur(veri)
                 else:
-                    raise ValueError("Bilinmeyen bir tür girdiniz.")
+                    raise InvalidGameDataError("Bilinmeyen bir tür girdiniz.")
+                self.ekle(oyun)
