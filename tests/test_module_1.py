@@ -309,6 +309,7 @@ class TestModule1(unittest.TestCase):
         with self.assertRaises(InvalidGameStateError):
             self.servis.oyunu_yayinla(1)
 
+    # Json dosya sistemini deneyen test.
     def test_bozuk_json_hatalari(self):
         with self.assertRaises(FileNotFoundError):
             self.repo.json_yukle("olmayan.json")

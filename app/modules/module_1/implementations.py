@@ -285,3 +285,71 @@ class CatalogService:
             rapor.append(en_buyuk.oyun_bilgisi())
             kalan_oyunlar.remove(en_buyuk)
         return rapor
+
+    # Girilen kullanıcı seviyesine göre uygun oyunları döndürür.
+    def uygun_oyunlari_getir(self,kullanici_tier):
+        if not GameBase.sayi_gecerli_mi(kullanici_tier):
+            raise ValueError("Kullanıcı seviyesi pozitif tam sayı olmalı.")
+        oyunlar = self._repository.duruma_gore_filtrele("published")
+        uygun_oyunlar = []
+        for oyun in oyunlar:
+            if oyun.min_tier <= kullanici_tier:
+                uygun_oyunlar.append(oyun)
+        return uygun_oyunlar
+
+    # Verilen değerlere göre oyunları gezer ve uygun olanları liste halinde döndürür.
+    def gelismis_ara(self, genre=None, status=None, max_tier=None):
+        if genre is not None and not GameBase.metin_gecerli_mi(genre):
+            raise ValueError("Geçersiz bir tür girdiniz.")
+        if status is not None and (not isinstance(status, str) or status.strip().lower() not in GameBase.desteklenen_durumlar()):
+            raise ValueError("Geçersiz bir durum girdiniz.")
+        if max_tier is not None and not GameBase.sayi_gecerli_mi(max_tier):
+            raise ValueError("Geçersiz bir seviye girdiniz.")
+        liste = []
+        oyunlar = self._repository.tumunu_getir()
+        for oyun in oyunlar:
+            uygun = True
+            if genre is not None and oyun.genre.lower() != genre.strip().lower():
+                uygun = False
+            if status is not None and oyun.status.lower() != status.strip().lower():
+                uygun = False
+            if max_tier is not None and oyun.min_tier > max_tier:
+                uygun = False
+            if uygun:
+                liste.append(oyun)
+        return liste
+
+    # Katalog istatistiklerini döndürür.
+    def katalog_istatistikleri(self):
+        tum_oyunlar = self._repository.tumunu_getir()
+        toplam_oynanma = 0
+        durum_dagilimi = {"draft": 0, "published": 0, "maintenance": 0, "removed": 0}
+        tur_dagilimi = {}
+        en_populer = None
+        for oyun in tum_oyunlar:
+            toplam_oynanma += oyun.play_count
+            durum_dagilimi[oyun.status] += 1
+            if oyun.genre in tur_dagilimi:
+                tur_dagilimi[oyun.genre] += 1
+            else:
+                tur_dagilimi[oyun.genre] = 1
+            if en_populer is None or oyun.play_count > en_populer.play_count:
+                en_populer = oyun
+        return {
+            "toplam_oyun": len(tum_oyunlar),
+            "toplam_oynanma": toplam_oynanma,
+            "durum_dagilimi": durum_dagilimi,
+            "tur_dagilimi": tur_dagilimi,
+            "en_populer_oyun": en_populer.title if en_populer else None,
+        }
+
+    # Kataloga ait bilgileri JSON dosyasına yedekler.
+    def katalog_yedekle(self,dosya_yolu):
+        self._repository.json_kaydet(dosya_yolu)
+        return len(self._repository.tumunu_getir())
+
+    # Kataloga ait bilgileri JSON dosyasından yükler.
+    def katalog_yukle(self,dosya_yolu):
+        self._repository.json_yukle(dosya_yolu)
+        return len(self._repository.tumunu_getir())
+    
