@@ -352,4 +352,58 @@ class CatalogService:
     def katalog_yukle(self,dosya_yolu):
         self._repository.json_yukle(dosya_yolu)
         return len(self._repository.tumunu_getir())
-    
+
+    # ID'ye göre oyunu depodan getirir.
+    def oyun_getir(self,game_id):
+        return self._repository.id_ile_bul(game_id)
+
+    # ID'ye göre oyunu katalogdan siler.
+    def oyun_sil(self,game_id):
+        self._repository.sil(game_id)
+
+    # Verilen durumdaki oyunları listeler.
+    def duruma_gore_listele(self,status):
+        return self._repository.duruma_gore_filtrele(status)
+
+    # Oyunun yayında olup olmadığını kontrol eder.
+    def oyun_yayinda_mi(self,game_id):
+        oyun = self._repository.id_ile_bul(game_id)
+        return oyun.status == "published"
+
+    # Tek bir oyunun detaylı özetini sözlük olarak döndürür.
+    def oyun_istatistigi(self,game_id):
+        oyun = self._repository.id_ile_bul(game_id)
+        return {
+            "game_id": oyun.game_id,
+            "title": oyun.title,
+            "genre": oyun.genre,
+            "status": oyun.status,
+            "min_tier": oyun.min_tier,
+            "play_count": oyun.play_count,
+            "yayinda_mi": oyun.status == "published",
+            "gereksinimler": oyun.sistem_gereksinimleri(),
+        }
+
+    # Verilen listedeki kaldırılmamış tüm oyunları yayınlar.
+    def toplu_yayinla(self,game_id_listesi):
+        if not isinstance(game_id_listesi,list):
+            raise TypeError("ID listesi list tipinde olmalı.")
+        oyunlar = []
+        for gid in game_id_listesi:
+            oyun = self._repository.id_ile_bul(gid)
+            if oyun.status == "removed":
+                raise InvalidGameStateError("Kaldırılmış oyun hakkında işlem yapılamaz.")
+            oyunlar.append(oyun)
+        for oyun in oyunlar:
+            oyun.status = "published"
+        return oyunlar
+
+    # Oyunların minimum tier seviyelerine göre dağılımını döndürür.
+    def tier_raporu(self):
+        dagilim = {}
+        for oyun in self._repository.tumunu_getir():
+            if oyun.min_tier in dagilim:
+                dagilim[oyun.min_tier] += 1
+            else:
+                dagilim[oyun.min_tier] = 1
+        return dagilim

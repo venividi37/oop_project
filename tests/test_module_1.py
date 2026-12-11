@@ -327,5 +327,201 @@ class TestModule1(unittest.TestCase):
             if os.path.exists(dosya_adi):
                 os.remove(dosya_adi)
 
+    # Kullanıcının üyelik seviyesine göre oynayabileceği oyunları deneyen test.
+    def test_uygun_oyunlari_getir(self):
+        oyun1 = SinglePlayerGame(1,"Escape From Library","Parkour",1,4,status="published")
+        oyun2 = MultiplayerGame(2,"Chained Together","Adventure",2,4,status="published")
+        oyun3 = VirtualRealityGame(3,"Beat Saber","VR",3,"Meta Quest 3",status="published")
+        oyun4 = SinglePlayerGame(4,"Dont Starve","Adventure",1,6)
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.servis.oyun_ekle(oyun3)
+        self.servis.oyun_ekle(oyun4)
+        self.assertEqual(len(self.servis.uygun_oyunlari_getir(1)),1)
+        self.assertIn(oyun1,self.servis.uygun_oyunlari_getir(1))
+        self.assertNotIn(oyun4,self.servis.uygun_oyunlari_getir(1))
+        self.assertEqual(len(self.servis.uygun_oyunlari_getir(2)),2)
+        self.assertIn(oyun1,self.servis.uygun_oyunlari_getir(2))
+        self.assertIn(oyun2,self.servis.uygun_oyunlari_getir(2))
+        self.assertNotIn(oyun4,self.servis.uygun_oyunlari_getir(2))
+        self.assertEqual(len(self.servis.uygun_oyunlari_getir(3)),3)
+        self.assertIn(oyun1,self.servis.uygun_oyunlari_getir(3))
+        self.assertIn(oyun2,self.servis.uygun_oyunlari_getir(3))
+        self.assertIn(oyun3,self.servis.uygun_oyunlari_getir(3))
+        self.assertNotIn(oyun4,self.servis.uygun_oyunlari_getir(3))
+        for hatali in [0,-1,True,"iki"]:
+            with self.assertRaises(ValueError):
+                self.servis.uygun_oyunlari_getir(hatali)
+
+    # Birden fazla kritere göre arama yapmayı deneyen test.
+    def test_gelismis_ara(self):
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,10,status="published")
+        oyun2 = SinglePlayerGame(2,"Hollow Knight","Action",1,12,status="draft")
+        oyun3 = MultiplayerGame(3,"Helldivers 2","Action",3,4,status="published")
+        oyun4 = StrategyGame(4,"Civilization","Strategy",1,64,status="published")
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.servis.oyun_ekle(oyun3)
+        self.servis.oyun_ekle(oyun4)
+        self.assertEqual(len(self.servis.gelismis_ara()),4)
+        aksiyon = self.servis.gelismis_ara(genre="action")
+        self.assertEqual(len(aksiyon),3)
+        self.assertNotIn(oyun4,aksiyon)
+        filtreli = self.servis.gelismis_ara(genre="Action",status="published",max_tier=2)
+        self.assertEqual(filtreli,[oyun1])
+        self.assertEqual(self.servis.gelismis_ara(status="removed"),[])
+        with self.assertRaises(ValueError):
+            self.servis.gelismis_ara(genre="")
+        with self.assertRaises(ValueError):
+            self.servis.gelismis_ara(status="yanlis")
+        with self.assertRaises(ValueError):
+            self.servis.gelismis_ara(status=123)
+        with self.assertRaises(ValueError):
+            self.servis.gelismis_ara(max_tier=0)
+
+    # Boş ve dolu katalog için istatistik raporunu deneyen test.
+    def test_katalog_istatistikleri(self):
+        bos = self.servis.katalog_istatistikleri()
+        self.assertEqual(bos["toplam_oyun"],0)
+        self.assertEqual(bos["toplam_oynanma"],0)
+        self.assertIsNone(bos["en_populer_oyun"])
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,10,status="published")
+        oyun2 = MultiplayerGame(2,"Valorant","FPS",1,10,status="published")
+        oyun3 = VirtualRealityGame(3,"Beat Saber","VR",1,"Meta Quest 3",status="maintenance")
+        oyun4 = StrategyGame(4,"Chess","Strategy",1,8,status="removed")
+        oyun5 = SinglePlayerGame(5,"Celeste","Action",1,9,status="draft")
+        for o in [oyun1,oyun2,oyun3,oyun4,oyun5]:
+            self.servis.oyun_ekle(o)
+        self.servis.oyun_oynat(oyun1.game_id)
+        self.servis.oyun_oynat(oyun1.game_id)
+        self.servis.oyun_oynat(oyun1.game_id)
+        self.servis.oyun_oynat(oyun2.game_id)
+        ist = self.servis.katalog_istatistikleri()
+        self.assertEqual(ist["toplam_oyun"],5)
+        self.assertEqual(ist["toplam_oynanma"],4)
+        self.assertEqual(ist["durum_dagilimi"]["published"],2)
+        self.assertEqual(ist["durum_dagilimi"]["draft"],1)
+        self.assertEqual(ist["durum_dagilimi"]["maintenance"],1)
+        self.assertEqual(ist["durum_dagilimi"]["removed"],1)
+        self.assertEqual(ist["tur_dagilimi"]["Action"],2)
+        self.assertEqual(ist["en_populer_oyun"],"Hades")
+
+    # Servis üzerinden JSON yedekleme ve yükleme işlemlerini deneyen test.
+    def test_katalog_yedekle_ve_yukle(self):
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,10,status="published")
+        oyun2 = StrategyGame(2,"Age of Empires","Strategy",2,64,status="published")
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        dosya = "servis_yedek_test.json"
+        try:
+            kaydedilen = self.servis.katalog_yedekle(dosya)
+            self.assertEqual(kaydedilen,2)
+            yeni_repo = GameRepository()
+            yeni_servis = CatalogService(yeni_repo)
+            yuklenen = yeni_servis.katalog_yukle(dosya)
+            self.assertEqual(yuklenen,2)
+            self.assertEqual(yeni_servis.oyun_getir(1).title,"Hades")
+            self.assertIsInstance(yeni_servis.oyun_getir(2),StrategyGame)
+        finally:
+            if os.path.exists(dosya):
+                os.remove(dosya)
+        with self.assertRaises(ValueError):
+            self.servis.katalog_yedekle("")
+        with self.assertRaises(ValueError):
+            self.servis.katalog_yukle("   ")
+
+    # Tüm oyun alt sınıflarının aynı arayüz üzerinden çok biçimli çalışmasını deneyen test.
+    def test_cok_bicimlilik(self):
+        oyunlar = [
+            SinglePlayerGame(1,"Hades","Action",1,20,status="published"),
+            MultiplayerGame(2,"Valorant","FPS",1,10,status="published"),
+            VirtualRealityGame(3,"Alyx","VR",1,"Meta Quest 3",status="published"),
+            StrategyGame(4,"Civilization","Strategy",2,64,status="published")
+        ]
+        for oyun in oyunlar:
+            self.servis.oyun_ekle(oyun)
+        bilgiler = [oyun.oyun_bilgisi() for oyun in self.repo.tumunu_getir()]
+        gereksinimler = [oyun.sistem_gereksinimleri() for oyun in self.repo.tumunu_getir()]
+        sozlukler = [oyun.sozluk_yap() for oyun in self.repo.tumunu_getir()]
+        self.assertEqual(len(bilgiler),4)
+        self.assertEqual(len(gereksinimler),4)
+        self.assertEqual(len(sozlukler),4)
+        for bilgi in bilgiler:
+            self.assertIsInstance(bilgi,str)
+        for ger in gereksinimler:
+            self.assertIn("ram_gb",ger)
+        self.assertEqual([s["tur"] for s in sozlukler],["singleplayer","multiplayer","vr","strategy"])
+
+    # Servis ve depo yardımcı metotları ile sınır durumlarını deneyen test.
+    def test_servis_yardimcilari_ve_sinir_durumlari(self):
+        with self.assertRaises(TypeError):
+            CatalogService("yanlis depo")
+        oyun1 = SinglePlayerGame(1,"Portal","Puzzle",1,8,status="maintenance")
+        oyun2 = MultiplayerGame(2,"Dota 2","MOBA",1,10,status="published")
+        self.servis.oyun_ekle(oyun1)
+        self.servis.oyun_ekle(oyun2)
+        self.assertEqual(self.repo.toplam_kayit(),2)
+        self.assertFalse(self.servis.oyun_yayinda_mi(1))
+        self.assertTrue(self.servis.oyun_yayinda_mi(2))
+        self.assertEqual(self.servis.duruma_gore_listele("maintenance"),[oyun1])
+        with self.assertRaises(InvalidGameStateError):
+            self.servis.oyun_oynat(1)
+        self.servis.oyun_guncelle(1)
+        self.assertEqual(oyun1.title,"Portal")
+        with self.assertRaises(ValueError):
+            self.servis.oyun_guncelle(1,title="")
+        with self.assertRaises(ValueError):
+            self.servis.oyun_guncelle(1,min_tier=0)
+        with self.assertRaises(ValueError):
+            self.servis.basliga_gore_ara("   ")
+        self.servis.oyun_sil(1)
+        self.assertEqual(self.repo.toplam_kayit(),1)
+        with self.assertRaises(GameNotFoundError):
+            self.servis.oyun_getir(1)
+        self.repo.temizle()
+        self.assertEqual(self.repo.toplam_kayit(),0)
+
+    # Toplu yayınlama, tekil oyun istatistiği ve str çıktısını deneyen test.
+    def test_toplu_yayinla_ve_oyun_istatistigi(self):
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,10)
+        oyun2 = MultiplayerGame(2,"Valorant","FPS",2,10)
+        oyun3 = StrategyGame(3,"Chess","Strategy",1,8,status="removed")
+        for oyun in [oyun1,oyun2,oyun3]:
+            self.servis.oyun_ekle(oyun)
+        with self.assertRaises(TypeError):
+            self.servis.toplu_yayinla("1,2")
+        with self.assertRaises(InvalidGameStateError):
+            self.servis.toplu_yayinla([1,3])
+        self.assertEqual(oyun1.status,"draft")
+        yayinlananlar = self.servis.toplu_yayinla([1,2])
+        self.assertEqual(len(yayinlananlar),2)
+        self.assertEqual(oyun1.status,"published")
+        self.assertEqual(oyun2.status,"published")
+        detay = self.servis.oyun_istatistigi(1)
+        self.assertEqual(detay["title"],"Hades")
+        self.assertTrue(detay["yayinda_mi"])
+        self.assertIn("depolama_gb",detay["gereksinimler"])
+        self.assertEqual(str(oyun1),oyun1.oyun_bilgisi())
+
+    # Tier dağılım raporu ve yardımcı doğrulama uç değerlerini deneyen test.
+    def test_tier_raporu_ve_dogrulama_uclari(self):
+        self.assertEqual(self.servis.tier_raporu(),{})
+        oyun1 = SinglePlayerGame(1,"Hades","Action",1,10)
+        oyun2 = MultiplayerGame(2,"Valorant","FPS",1,10)
+        oyun3 = VirtualRealityGame(3,"Alyx","VR",3,"Meta Quest 3")
+        for oyun in [oyun1,oyun2,oyun3]:
+            self.servis.oyun_ekle(oyun)
+        rapor = self.servis.tier_raporu()
+        self.assertEqual(rapor[1],2)
+        self.assertEqual(rapor[3],1)
+        with self.assertRaises(KeyError):
+            SinglePlayerGame.sozlukten_olustur({"game_id":1})
+        self.assertFalse(GameBase.sayi_gecerli_mi(True))
+        self.assertFalse(GameBase.sayi_gecerli_mi(False,minimum=0))
+        self.assertTrue(GameBase.sayi_gecerli_mi(0,minimum=0))
+        self.assertFalse(GameBase.metin_gecerli_mi("   "))
+        self.assertFalse(GameBase.metin_gecerli_mi(None))
+        self.assertTrue(GameBase.metin_gecerli_mi("  Test  "))
+
 if __name__ == "__main__":
     unittest.main()

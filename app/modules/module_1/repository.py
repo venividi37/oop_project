@@ -93,3 +93,11 @@ class GameRepository:
                 else:
                     raise InvalidGameDataError("Bilinmeyen bir tür girdiniz.")
                 self.ekle(oyun)
+
+    # Depodaki toplam oyun sayısını döndürür.
+    def toplam_kayit(self):
+        return len(self._oyunlar)
+
+    # Depodaki tüm kayıtları temizler.
+    def temizle(self):
+        self._oyunlar.clear()

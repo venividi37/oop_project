@@ -117,3 +117,7 @@ class GameBase(ABC):
     # Oyun hakkında bilgileri sözlük olarak döndürür.
     def sozluk_yap(self):
         return {"game_id": self.game_id, "title": self.title, "genre": self.genre, "min_tier": self.min_tier, "play_count": self.play_count, "status": self.status}
+
+    # Nesne yazdırıldığında oyunun özet bilgisini döndürür.
+    def __str__(self):
+        return self.oyun_bilgisi()
