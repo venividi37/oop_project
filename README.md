@@ -13,6 +13,11 @@ Demoyu çalıştırmak için :
 python -m app.modules.module_1.demo
 ```
 
+Entegrasyon senaryosunu çalıştırıp Modül 4 için `katalog.json` üretmek için (Modül 4 aynı klasördeyse canlı entegrasyon otomatik çalışır) :
+```
+python main.py
+```
+
 Testi çalıştırmak için :
 ```
 python -m unittest discover -s tests -v
